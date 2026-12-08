@@ -1,0 +1,36 @@
+<h2>Novo produto</h2>
+
+<form [formGroup]="form" (ngSubmit)="salvar()">
+  <label>
+    Nome
+    <input formControlName="nome" />
+  </label>
+  @if (form.controls.nome.invalid && form.controls.nome.touched) {
+    <small class="erro">Informe o nome (até 100 caracteres).</small>
+  }
+
+  <label>
+    Categoria
+    <input formControlName="categoria" />
+  </label>
+  @if (form.controls.categoria.invalid && form.controls.categoria.touched) {
+    <small class="erro">Informe a categoria (até 50 caracteres).</small>
+  }
+
+  <label>
+    Marca
+    <input formControlName="marca" />
+  </label>
+  @if (form.controls.marca.invalid && form.controls.marca.touched) {
+    <small class="erro">Informe a marca (até 50 caracteres).</small>
+  }
+
+  @if (erro()) {
+    <p class="erro">{{ erro() }}</p>
+  }
+
+  <div class="acoes">
+    <button type="submit" [disabled]="salvando()">Salvar</button>
+    <a routerLink="/produtos">Cancelar</a>
+  </div>
+</form>

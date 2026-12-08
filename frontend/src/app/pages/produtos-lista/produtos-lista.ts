@@ -1,10 +1,11 @@
+import { RouterLink } from '@angular/router';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ProdutoService } from '../../services/produto.service';
 import { Produto } from '../../models/produto';
 
 @Component({
   selector: 'app-produtos-lista',
-  imports: [],
+  imports: [RouterLink],
   templateUrl: './produtos-lista.html',
   styleUrl: './produtos-lista.css',
 })
