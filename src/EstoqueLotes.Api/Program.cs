@@ -38,6 +38,13 @@ builder.Services.AddScoped<IRelatorioService, RelatorioService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
+// CORS: autoriza o front Angular (outra origem: porta 4200) a ler as respostas da API
+builder.Services.AddCors(options =>
+    options.AddPolicy("Frontend", policy =>
+        policy.WithOrigins("http://localhost:4200")  // só o front; qualquer outro site continua bloqueado
+              .AllowAnyHeader()                      // ex.: Content-Type: application/json no POST
+              .AllowAnyMethod()));                   // GET, POST, PUT, DELETE
+
 builder.Services.AddControllers()            // habilita os Controllers (classes com [ApiController])
     .AddJsonOptions(options =>
         // enums no JSON como texto ("Saida") em vez de número (1)
@@ -58,6 +65,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();  // redireciona http -> https
+app.UseCors("Frontend");    // aplica a política: acrescenta os cabeçalhos de CORS nas respostas
 app.UseAuthorization();     // ainda sem autenticação; fica pronto para o futuro
 app.MapControllers();       // liga as rotas ([Route], [HttpGet]...) aos métodos dos Controllers
 
