@@ -333,7 +333,8 @@ Registro do que foi feito, do que aprendi e dos problemas que resolvi ao longo d
 ### Como testei
 - Antes do CORS, um `fetch` no console do navegador (em `localhost:4200`) foi bloqueado pela política de CORS,
   mesmo com a API respondendo. Depois do CORS, a mesma chamada trouxe a lista.
-- `/produtos` lista os produtos do banco; `ng build` e `ng test` passando.
+- `/produtos` lista os produtos do banco; com a API desligada, a tela mostra a mensagem de erro em vez de ficar em
+  branco. `ng build` e `ng test` passando.
 
 ---
 
