@@ -308,6 +308,35 @@ Registro do que foi feito, do que aprendi e dos problemas que resolvi ao longo d
 
 ---
 
+## Sessão 8: front-end em Angular, primeira tela consumindo a API
+
+### O que fiz
+- Criei o app Angular na pasta `frontend/` com o Angular CLI (`ng new`), numa branch separada
+  (`feat/frontend-angular`).
+- Liberei o **CORS** na API para a origem `http://localhost:4200` (`AddCors` + `UseCors` no `Program.cs`).
+- Montei o caminho completo de uma tela: `interface Produto` → `ProdutoService` (com `HttpClient`) → componente
+  `ProdutosLista` → rota `/produtos`. A tela mostra os produtos do SQL Server, com estados de "carregando" e de erro.
+
+### O que aprendi
+- **O front é um segundo programa:** roda no navegador e só conversa com a API por HTTP. A API continua igual.
+- **CORS:** o navegador só deixa uma página ler respostas da mesma origem (protocolo + endereço + porta). A API
+  precisa autorizar a origem do front. O Swagger não esbarra nisso porque é servido pela própria API.
+- **As camadas se repetem no front:** a `interface` faz o papel do DTO; o service busca os dados (como o
+  repository); o componente cuida da tela (como o controller); os `providers` do `app.config.ts` são os registros
+  da injeção de dependência, como o `builder.Services` do `Program.cs`.
+- **Observable é preguiçoso:** a requisição só sai no `subscribe`, parecido com a consulta LINQ que só vai ao banco
+  no `ToListAsync()`.
+- **Signals:** guardam o estado da tela (lista, carregando, erro); quando o valor muda, a tela se atualiza.
+- **Testes do front:** ao trocar a página de exemplo, o teste gerado pelo CLI quebrou porque procurava o texto
+  antigo. Mudou a tela, roda `ng test`.
+
+### Como testei
+- Antes do CORS, um `fetch` no console do navegador (em `localhost:4200`) foi bloqueado pela política de CORS,
+  mesmo com a API respondendo. Depois do CORS, a mesma chamada trouxe a lista.
+- `/produtos` lista os produtos do banco; `ng build` e `ng test` passando.
+
+---
+
 ## Próximas sessões
 
 (Novas sessões são registradas aqui.)
