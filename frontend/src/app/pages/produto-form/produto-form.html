@@ -1,4 +1,4 @@
-<h2>Novo produto</h2>
+<h2>{{ editando() ? 'Editar produto' : 'Novo produto' }}</h2>
 
 <form [formGroup]="form" (ngSubmit)="salvar()">
   <label>

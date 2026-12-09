@@ -5,5 +5,6 @@ import { ProdutoForm } from './pages/produto-form/produto-form';
 export const routes: Routes = [
   { path: '', redirectTo: 'produtos', pathMatch: 'full' },  // abriu "/", vai para /produtos
   { path: 'produtos', component: ProdutosLista },           // /produtos mostra a lista
-  { path: 'produtos/novo', component: ProdutoForm },
+  { path: 'produtos/novo', component: ProdutoForm },         // cadastro
+  { path: 'produtos/:id/editar', component: ProdutoForm },   // edição: o mesmo formulário
 ];

@@ -6,9 +6,13 @@
 } @else if (erro()) {
   <p class="erro">{{ erro() }}</p>
 } @else {
+  @if (erroAcao()) {
+    <p class="erro">{{ erroAcao() }}</p>
+  }
+
   <table>
     <thead>
-      <tr><th>Nome</th><th>Categoria</th><th>Marca</th></tr>
+      <tr><th>Nome</th><th>Categoria</th><th>Marca</th><th></th></tr>
     </thead>
     <tbody>
       @for (produto of produtos(); track produto.id) {
@@ -16,9 +20,14 @@
           <td>{{ produto.nome }}</td>
           <td>{{ produto.categoria }}</td>
           <td>{{ produto.marca }}</td>
+          <td class="acoes">
+            <!-- Monta o link /produtos/5/editar a partir das partes -->
+            <a [routerLink]="['/produtos', produto.id, 'editar']">Editar</a>
+            <button type="button" (click)="excluir(produto)">Excluir</button>
+          </td>
         </tr>
       } @empty {
-        <tr><td colspan="3">Nenhum produto cadastrado.</td></tr>
+        <tr><td colspan="4">Nenhum produto cadastrado.</td></tr>
       }
     </tbody>
   </table>
