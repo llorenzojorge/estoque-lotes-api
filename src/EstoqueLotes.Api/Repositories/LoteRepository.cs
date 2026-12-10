@@ -17,6 +17,13 @@ public class LoteRepository : ILoteRepository
     public Task<Lote?> ObterComProdutoAsync(int id) =>
         _context.Lotes.AsNoTracking().Include(l => l.Produto).FirstOrDefaultAsync(l => l.Id == id);
 
+    // Lista para a tela. OrderBy pela validade: quem vence antes aparece no topo (o primeiro a sair do estoque)
+    public Task<List<Lote>> ListarComProdutoAsync() =>
+        _context.Lotes.AsNoTracking()
+            .Include(l => l.Produto)
+            .OrderBy(l => l.DataValidade)
+            .ToListAsync();
+
     public Task<bool> CodigoExisteAsync(string codigoLote) =>
         _context.Lotes.AnyAsync(l => l.CodigoLote == codigoLote);
 

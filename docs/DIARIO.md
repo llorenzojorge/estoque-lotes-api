@@ -308,6 +308,105 @@ Registro do que foi feito, do que aprendi e dos problemas que resolvi ao longo d
 
 ---
 
+## Sessão 8: front-end em Angular, primeira tela consumindo a API
+
+### O que fiz
+- Criei o app Angular na pasta `frontend/` com o Angular CLI (`ng new`), numa branch separada
+  (`feat/frontend-angular`).
+- Liberei o **CORS** na API para a origem `http://localhost:4200` (`AddCors` + `UseCors` no `Program.cs`).
+- Montei o caminho completo de uma tela: `interface Produto` → `ProdutoService` (com `HttpClient`) → componente
+  `ProdutosLista` → rota `/produtos`. A tela mostra os produtos do SQL Server, com estados de "carregando" e de erro.
+
+### O que aprendi
+- **O front é um segundo programa:** roda no navegador e só conversa com a API por HTTP. A API continua igual.
+- **CORS:** o navegador só deixa uma página ler respostas da mesma origem (protocolo + endereço + porta). A API
+  precisa autorizar a origem do front. O Swagger não esbarra nisso porque é servido pela própria API.
+- **As camadas se repetem no front:** a `interface` faz o papel do DTO; o service busca os dados (como o
+  repository); o componente cuida da tela (como o controller); os `providers` do `app.config.ts` são os registros
+  da injeção de dependência, como o `builder.Services` do `Program.cs`.
+- **Observable é preguiçoso:** a requisição só sai no `subscribe`, parecido com a consulta LINQ que só vai ao banco
+  no `ToListAsync()`.
+- **Signals:** guardam o estado da tela (lista, carregando, erro); quando o valor muda, a tela se atualiza.
+- **Testes do front:** ao trocar a página de exemplo, o teste gerado pelo CLI quebrou porque procurava o texto
+  antigo. Mudou a tela, roda `ng test`.
+
+### Como testei
+- Antes do CORS, um `fetch` no console do navegador (em `localhost:4200`) foi bloqueado pela política de CORS,
+  mesmo com a API respondendo. Depois do CORS, a mesma chamada trouxe a lista.
+- `/produtos` lista os produtos do banco; com a API desligada, a tela mostra a mensagem de erro em vez de ficar em
+  branco. `ng build` e `ng test` passando.
+
+---
+
+## Sessão 9: CRUD de produtos no front, com rotas e Reactive Forms
+
+### O que fiz
+- Rotas `/produtos/novo` e `/produtos/:id/editar`, as duas usando o **mesmo componente de formulário**.
+- Formulário com **Reactive Forms**: os campos são obrigatórios e têm limite de tamanho, com as mesmas regras do
+  DTO da API.
+- Edição: o `:id` da URL chega ao componente como `input()` (com `withComponentInputBinding()`); o formulário
+  carrega o produto e escolhe entre `PUT` e `POST`.
+- Exclusão na lista, com confirmação. Quando a API recusa, a tela mostra a mensagem do `ProblemDetails`.
+
+### O que aprendi
+- **`import` × `imports`:** o `import` no topo traz código para o arquivo TypeScript; o `imports: []` do
+  `@Component` diz o que o **template** pode usar. Sem `RouterLink` no `imports`, o link aparece mas não navega, e
+  nenhum erro é mostrado.
+- **`invalid` e `touched`:** `invalid` diz se o campo quebra algum validador (`required`, `maxLength`); `touched` diz
+  se o usuário já passou por ele. A mensagem só aparece quando os dois são verdadeiros, para a tela não abrir cheia
+  de erros. Quem impede o envio é a checagem do `form.invalid` no `salvar()`.
+- **Validação dos dois lados:** a do front é para o usuário (resposta imediata, sem viagem à API); a da API é a que
+  protege os dados, porque qualquer um pode chamar a API sem passar pela tela.
+- **O caminho de um "Salvar":** formulário válido → service faz o `POST` → a API passa pelos middlewares, roteia
+  para o controller, valida o DTO, grava → `201` → o front volta para a lista, que busca os dados de novo.
+- **Parâmetro de rota no front ≈ no controller:** o `:id` da rota vira `input()` como o `{id}` do `[HttpGet]` vira
+  o parâmetro `int id`.
+
+### Como testei
+- Cadastro com campos vazios: as mensagens aparecem e nada é enviado. Cadastro preenchido: o produto aparece na
+  lista.
+- Edição: os campos vêm preenchidos, a alteração aparece na lista.
+- Exclusão do produto recém-criado: ele some da lista. Cancelar a confirmação não exclui nada.
+- `ng build` e `ng test` passando.
+
+---
+
+## Sessão 10: lotes e movimentações no front, e o fechamento do front-end
+
+### O que fiz
+- Backend: `GET /api/lotes` (lista com o nome do produto, ordenada pela validade) e a quantidade de lotes no
+  `ProdutoDto`, cada um com teste unitário.
+- Tela `/lotes`: lotes vencidos em vermelho, os que vencem em até 30 dias em amarelo e um resumo no topo.
+- Tela `/lotes/:id`: dados do lote, histórico e formulário de entrada e saída.
+- Cadastro de lote (`/lotes/novo`), com atalho a partir de cada produto.
+- Na lista de produtos, a coluna de lotes e o botão de excluir desabilitado para produto com lotes.
+- CI do front (build e testes) e README com a seção do front.
+
+### O que aprendi
+- **Produto, lote e movimentação são níveis diferentes:** produto é catálogo (não tem quantidade), lote é o
+  estoque físico (quantidade e validade) e movimentação é o evento de entrada ou saída. Testando a tela, percebi
+  que sem o cadastro de lote o fluxo não fechava: dava para criar produto, mas não dar entrada nele.
+- **Onde buscar um dado é uma decisão de projeto:** para mostrar se um produto tem lotes, o front poderia baixar
+  todos os lotes e contar, mas isso cresce com o banco. A API contando com um `GROUP BY` devolve só um número
+  por produto. Contar produto por produto seria o problema N+1 (uma consulta para a lista e mais uma por item).
+- **Atualizar a tela localmente ou buscar de novo:** ao excluir, o resultado é previsível (o item some), então o
+  front tira o item da lista com `filter`. Depois de uma movimentação, quem calcula o novo saldo é a API, então a
+  tela busca o lote de novo, em vez de repetir a regra no front.
+- **`AsNoTracking`:** o EF Core guarda uma cópia de cada objeto que carrega para descobrir o que mudou no
+  `SaveChanges`. Em consultas só de leitura, essa cópia é desperdício, e o `AsNoTracking` a desliga.
+- **Datas no front:** a data `"2026-12-31"` é lida como meia-noite UTC; formatada no fuso do Brasil, apareceria
+  como o dia anterior. Por isso o pipe `date` usa `'UTC'` para as datas sem hora.
+- **Concorrência:** a checagem de vencido não sofre com requisições simultâneas (as duas veem a mesma data), mas
+  o saldo sofre: duas saídas lidas ao mesmo tempo podem passar na mesma validação (*lost update*). É o próximo
+  passo do projeto.
+
+### Como testei
+- Pela tela, cada regra de negócio: validade antes da fabricação, código de lote repetido, saída de lote vencido,
+  saída maior que o estoque (todas com a mensagem da API) e entrada somando no saldo e no histórico.
+- `dotnet test` (7 testes), `ng build` e `ng test`.
+
+---
+
 ## Próximas sessões
 
 (Novas sessões são registradas aqui.)

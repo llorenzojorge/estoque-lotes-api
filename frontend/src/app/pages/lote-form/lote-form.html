@@ -1,0 +1,58 @@
+<h2>Novo lote</h2>
+
+<form [formGroup]="form" (ngSubmit)="salvar()">
+  <label>
+    Produto
+    <!-- [ngValue] guarda o id como número (o "value" comum guardaria texto) -->
+    <select formControlName="produtoId">
+      <option [ngValue]="null" disabled>Selecione...</option>
+      @for (produto of produtos(); track produto.id) {
+        <option [ngValue]="produto.id">{{ produto.nome }}</option>
+      }
+    </select>
+  </label>
+  @if (form.controls.produtoId.invalid && form.controls.produtoId.touched) {
+    <small class="erro">Escolha o produto.</small>
+  }
+
+  <label>
+    Código do lote
+    <input formControlName="codigoLote" placeholder="Ex.: L2026-0012" />
+  </label>
+  @if (form.controls.codigoLote.invalid && form.controls.codigoLote.touched) {
+    <small class="erro">Informe o código (até 30 caracteres).</small>
+  }
+
+  <label>
+    Data de fabricação
+    <input type="date" formControlName="dataFabricacao" />
+  </label>
+  @if (form.controls.dataFabricacao.invalid && form.controls.dataFabricacao.touched) {
+    <small class="erro">Informe a data de fabricação.</small>
+  }
+
+  <label>
+    Data de validade
+    <input type="date" formControlName="dataValidade" />
+  </label>
+  @if (form.controls.dataValidade.invalid && form.controls.dataValidade.touched) {
+    <small class="erro">Informe a data de validade.</small>
+  }
+
+  <label>
+    Quantidade inicial
+    <input type="number" formControlName="quantidade" min="0" />
+  </label>
+  @if (form.controls.quantidade.invalid && form.controls.quantidade.touched) {
+    <small class="erro">Informe uma quantidade (zero ou mais).</small>
+  }
+
+  @if (erro()) {
+    <p class="erro">{{ erro() }}</p>
+  }
+
+  <div class="acoes">
+    <button type="submit" [disabled]="salvando()">Salvar</button>
+    <a routerLink="/lotes">Cancelar</a>
+  </div>
+</form>

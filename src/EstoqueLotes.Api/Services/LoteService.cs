@@ -16,6 +16,13 @@ public class LoteService : ILoteService
         _produtoRepository = produtoRepository;
     }
 
+    public async Task<List<LoteDto>> ListarAsync()
+    {
+        var lotes = await _loteRepository.ListarComProdutoAsync();
+        // Select = map: converte cada Lote (entidade) em LoteDto (o que sai na API)
+        return lotes.Select(l => ParaDto(l, l.Produto.Nome)).ToList();
+    }
+
     public async Task<LoteDto> ObterPorIdAsync(int id)
     {
         var lote = await _loteRepository.ObterComProdutoAsync(id)

@@ -1,0 +1,58 @@
+<a routerLink="/lotes">← Voltar para os lotes</a>
+
+@if (erro()) {
+  <p class="erro">{{ erro() }}</p>
+} @else if (lote(); as lote) {
+  <!-- "as lote": guarda o valor do signal num nome curto para usar dentro do bloco -->
+  <h2>Lote {{ lote.codigoLote }}</h2>
+
+  <dl class="dados">
+    <dt>Produto</dt><dd>{{ lote.produtoNome }}</dd>
+    <dt>Fabricação</dt><dd>{{ lote.dataFabricacao | date: 'dd/MM/yyyy' : 'UTC' }}</dd>
+    <dt>Validade</dt>
+    <dd>
+      {{ lote.dataValidade | date: 'dd/MM/yyyy' : 'UTC' }}
+      @if (lote.vencido) { <strong class="erro">(vencido)</strong> }
+    </dd>
+    <dt>Quantidade</dt><dd><strong>{{ lote.quantidade }}</strong></dd>
+  </dl>
+
+  <h3>Registrar movimentação</h3>
+  <form [formGroup]="form" (ngSubmit)="registrar()" class="movimentar">
+    <select formControlName="tipo">
+      <option value="Entrada">Entrada</option>
+      <option value="Saida">Saída</option>
+    </select>
+    <input type="number" formControlName="quantidade" placeholder="Quantidade" min="1" />
+    <button type="submit" [disabled]="salvando()">Registrar</button>
+  </form>
+  @if (form.controls.quantidade.invalid && form.controls.quantidade.touched) {
+    <p class="erro">Informe uma quantidade maior que zero.</p>
+  }
+  @if (erroMovimentacao()) {
+    <p class="erro">{{ erroMovimentacao() }}</p>
+  }
+
+  <h3>Histórico</h3>
+  <div class="tabela">
+  <table>
+    <thead>
+      <tr><th>Data</th><th>Tipo</th><th>Quantidade</th></tr>
+    </thead>
+    <tbody>
+      @for (mov of movimentacoes(); track mov.id) {
+        <tr>
+          <!-- Aqui a data tem hora (DateTime): sem 'UTC', mostra no horário local -->
+          <td>{{ mov.data | date: 'dd/MM/yyyy HH:mm' }}</td>
+          <td [class]="mov.tipo === 'Entrada' ? 'entrada' : 'saida'">{{ mov.tipo === 'Entrada' ? 'Entrada' : 'Saída' }}</td>
+          <td>{{ mov.quantidade }}</td>
+        </tr>
+      } @empty {
+        <tr><td colspan="3">Nenhuma movimentação.</td></tr>
+      }
+    </tbody>
+  </table>
+  </div>
+} @else {
+  <p>Carregando...</p>
+}

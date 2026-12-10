@@ -23,6 +23,17 @@ public class ProdutoRepository : IProdutoRepository
     public Task<bool> PossuiLotesAsync(int produtoId) =>
         _context.Lotes.AnyAsync(l => l.ProdutoId == produtoId);
 
+    public Task<int> ContarLotesAsync(int produtoId) =>
+        _context.Lotes.CountAsync(l => l.ProdutoId == produtoId);
+
+    // Uma consulta só para todos os produtos: SELECT ProdutoId, COUNT(*) FROM Lotes GROUP BY ProdutoId.
+    // Produto sem lote não aparece no resultado (o service trata como zero).
+    public Task<Dictionary<int, int>> ContarLotesPorProdutoAsync() =>
+        _context.Lotes
+            .GroupBy(l => l.ProdutoId)
+            .Select(g => new { ProdutoId = g.Key, Quantidade = g.Count() })
+            .ToDictionaryAsync(x => x.ProdutoId, x => x.Quantidade);
+
     public void Adicionar(Produto produto) => _context.Produtos.Add(produto);
 
     public void Remover(Produto produto) => _context.Produtos.Remove(produto);

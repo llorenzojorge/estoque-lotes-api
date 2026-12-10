@@ -9,6 +9,8 @@ public interface IProdutoRepository
     Task<List<Produto>> ListarAsync();
     Task<Produto?> ObterPorIdAsync(int id);
     Task<bool> PossuiLotesAsync(int produtoId);
+    Task<int> ContarLotesAsync(int produtoId);
+    Task<Dictionary<int, int>> ContarLotesPorProdutoAsync();   // ProdutoId -> quantidade de lotes
     void Adicionar(Produto produto);
     void Remover(Produto produto);
 

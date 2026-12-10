@@ -19,6 +19,14 @@ public class LotesController : ControllerBase
         _movimentacaoService = movimentacaoService;
     }
 
+    // GET /api/lotes  (os que vencem antes aparecem no topo)
+    [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<LoteDto>>> Listar()
+    {
+        return Ok(await _loteService.ListarAsync());
+    }
+
     // GET /api/lotes/5
     [HttpGet("{id:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]

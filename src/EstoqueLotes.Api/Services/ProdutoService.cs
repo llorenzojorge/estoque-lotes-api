@@ -15,13 +15,16 @@ public class ProdutoService : IProdutoService
     public async Task<List<ProdutoDto>> ListarAsync()
     {
         var produtos = await _repository.ListarAsync();
-        return produtos.Select(ParaDto).ToList();
+        var lotesPorProduto = await _repository.ContarLotesPorProdutoAsync();
+
+        // GetValueOrDefault: produto que não está no dicionário não tem lote (0)
+        return produtos.Select(p => ParaDto(p, lotesPorProduto.GetValueOrDefault(p.Id))).ToList();
     }
 
     public async Task<ProdutoDto?> ObterPorIdAsync(int id)
     {
         var produto = await _repository.ObterPorIdAsync(id);
-        return produto is null ? null : ParaDto(produto);
+        return produto is null ? null : ParaDto(produto, await _repository.ContarLotesAsync(id));
     }
 
     public async Task<ProdutoDto> CriarAsync(CriarProdutoDto dto)
@@ -36,7 +39,7 @@ public class ProdutoService : IProdutoService
         _repository.Adicionar(produto);
         await _repository.SalvarAlteracoesAsync();   // depois do INSERT, o EF preenche produto.Id
 
-        return ParaDto(produto);
+        return ParaDto(produto, quantidadeLotes: 0);   // acabou de ser criado: ainda não tem lote
     }
 
     public async Task<bool> AtualizarAsync(int id, CriarProdutoDto dto)
@@ -67,5 +70,6 @@ public class ProdutoService : IProdutoService
     }
 
     // Converte entidade -> DTO. Fica num lugar só para não repetir em cada método.
-    private static ProdutoDto ParaDto(Produto p) => new(p.Id, p.Nome, p.Categoria, p.Marca);
+    private static ProdutoDto ParaDto(Produto p, int quantidadeLotes) =>
+        new(p.Id, p.Nome, p.Categoria, p.Marca, quantidadeLotes);
 }
