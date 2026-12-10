@@ -1,0 +1,6 @@
+.resumo { display: flex; gap: 24px; font-weight: bold; }
+.resumo .vencido { color: #b00020; }
+.resumo .vencendo { color: #8a5a00; }
+
+tr.vencido { background: #fde8e8; }
+tr.vencendo { background: #fff4d6; }

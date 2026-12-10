@@ -1,0 +1,10 @@
+.dados { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
+.dados dt { font-weight: bold; }
+.dados dd { margin: 0; }
+
+.movimentar { display: flex; gap: 8px; align-items: center; }
+.movimentar select, .movimentar input { padding: 6px; font-size: 1rem; }
+.movimentar input { width: 140px; }
+
+.entrada { color: #1b6e2a; }
+.saida { color: #b00020; }

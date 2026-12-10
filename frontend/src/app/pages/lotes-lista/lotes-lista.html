@@ -1,0 +1,33 @@
+<h2>Lotes</h2>
+
+@if (carregando()) {
+  <p>Carregando...</p>
+} @else if (erro()) {
+  <p class="erro">{{ erro() }}</p>
+} @else {
+  <p class="resumo">
+    <span class="vencido">{{ totalVencidos() }} vencido(s)</span>
+    <span class="vencendo">{{ totalVencendo() }} vencendo nos próximos 30 dias</span>
+  </p>
+
+  <table>
+    <thead>
+      <tr><th>Código</th><th>Produto</th><th>Validade</th><th>Quantidade</th><th>Situação</th></tr>
+    </thead>
+    <tbody>
+      @for (lote of linhas(); track lote.id) {
+        <!-- [class]: a linha ganha a classe "vencido", "vencendo" ou "ok", e o CSS pinta a cor -->
+        <tr [class]="lote.situacao">
+          <td><a [routerLink]="['/lotes', lote.id]">{{ lote.codigoLote }}</a></td>
+          <td>{{ lote.produtoNome }}</td>
+          <!-- O pipe "date" formata a data. 'UTC' evita mostrar o dia anterior (o Brasil está em UTC-3) -->
+          <td>{{ lote.dataValidade | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+          <td>{{ lote.quantidade }}</td>
+          <td>{{ lote.texto }}</td>
+        </tr>
+      } @empty {
+        <tr><td colspan="5">Nenhum lote cadastrado.</td></tr>
+      }
+    </tbody>
+  </table>
+}
