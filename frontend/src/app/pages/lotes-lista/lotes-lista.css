@@ -1,4 +1,4 @@
-.resumo { display: flex; gap: 24px; font-weight: bold; }
+.resumo { display: flex; flex-wrap: wrap; gap: 4px 24px; font-weight: bold; }
 .resumo .vencido { color: #b00020; }
 .resumo .vencendo { color: #8a5a00; }
 
