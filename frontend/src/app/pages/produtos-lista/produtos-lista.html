@@ -23,6 +23,8 @@
           <td class="acoes">
             <!-- Monta o link /produtos/5/editar a partir das partes -->
             <a [routerLink]="['/produtos', produto.id, 'editar']">Editar</a>
+            <!-- [queryParams] monta /lotes/novo?produtoId=5: o formulário de lote já abre com o produto escolhido -->
+            <a routerLink="/lotes/novo" [queryParams]="{ produtoId: produto.id }">+ Lote</a>
             <button type="button" (click)="excluir(produto)">Excluir</button>
           </td>
         </tr>

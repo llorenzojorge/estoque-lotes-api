@@ -10,6 +10,15 @@ export interface Lote {
   vencido: boolean;     // calculado pela API (regra: validade antes de hoje)
 }
 
+// Entrada do POST /api/lotes (≈ CriarLoteDto). As datas vão como texto "2026-12-31", o formato do <input type="date">.
+export interface CriarLote {
+  produtoId: number;
+  codigoLote: string;
+  dataFabricacao: string;
+  dataValidade: string;
+  quantidade: number;     // estoque inicial: a API registra como a primeira ENTRADA do lote
+}
+
 // A API manda o enum TipoMovimentacao como texto (JsonStringEnumConverter).
 // Um tipo que só aceita esses dois textos faz o papel do enum do C#.
 export type TipoMovimentacao = 'Entrada' | 'Saida';

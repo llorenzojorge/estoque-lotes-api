@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { CriarMovimentacao, Lote, Movimentacao } from '../models/lote';
+import { CriarLote, CriarMovimentacao, Lote, Movimentacao } from '../models/lote';
 
 // Endpoints de lotes e de movimentações (o mesmo padrão do ProdutoService)
 @Injectable({ providedIn: 'root' })
@@ -17,6 +17,11 @@ export class LoteService {
   // GET /api/lotes/5
   obter(id: number): Observable<Lote> {
     return this.http.get<Lote>(`${this.apiUrl}/lotes/${id}`);
+  }
+
+  // POST /api/lotes → 201 com o lote criado, ou 400 (validade antes da fabricação, código repetido)
+  criar(lote: CriarLote): Observable<Lote> {
+    return this.http.post<Lote>(`${this.apiUrl}/lotes`, lote);
   }
 
   // GET /api/lotes/5/movimentacoes (o histórico do lote)
