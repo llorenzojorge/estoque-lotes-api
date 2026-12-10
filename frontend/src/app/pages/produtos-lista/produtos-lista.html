@@ -10,9 +10,10 @@
     <p class="erro">{{ erroAcao() }}</p>
   }
 
+  <div class="tabela">
   <table>
     <thead>
-      <tr><th>Nome</th><th>Categoria</th><th>Marca</th><th></th></tr>
+      <tr><th>Nome</th><th>Categoria</th><th>Marca</th><th>Lotes</th><th></th></tr>
     </thead>
     <tbody>
       @for (produto of produtos(); track produto.id) {
@@ -20,17 +21,21 @@
           <td>{{ produto.nome }}</td>
           <td>{{ produto.categoria }}</td>
           <td>{{ produto.marca }}</td>
+          <td>{{ produto.quantidadeLotes }}</td>
           <td class="acoes">
             <!-- Monta o link /produtos/5/editar a partir das partes -->
             <a [routerLink]="['/produtos', produto.id, 'editar']">Editar</a>
             <!-- [queryParams] monta /lotes/novo?produtoId=5: o formulário de lote já abre com o produto escolhido -->
             <a routerLink="/lotes/novo" [queryParams]="{ produtoId: produto.id }">+ Lote</a>
-            <button type="button" (click)="excluir(produto)">Excluir</button>
+            <!-- Com lotes, o botão fica desabilitado (a API recusaria de qualquer jeito); o title explica o motivo -->
+            <button type="button" (click)="excluir(produto)" [disabled]="produto.quantidadeLotes > 0"
+                    [title]="produto.quantidadeLotes > 0 ? 'Produto com lotes não pode ser excluído' : ''">Excluir</button>
           </td>
         </tr>
       } @empty {
-        <tr><td colspan="4">Nenhum produto cadastrado.</td></tr>
+        <tr><td colspan="5">Nenhum produto cadastrado.</td></tr>
       }
     </tbody>
   </table>
+  </div>
 }

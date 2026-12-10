@@ -1,8 +1,16 @@
 /* Estilos globais: valem para todas as telas */
 body { font-family: system-ui, sans-serif; margin: 0 24px 24px; color: #222; }
 
-table { border-collapse: collapse; width: 100%; max-width: 800px; }
-th, td { border-bottom: 1px solid #ddd; padding: 8px; text-align: left; }
+/* No celular a tabela não cabe: a caixa em volta rola para o lado, em vez de espremer as colunas */
+.tabela { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; max-width: 900px; }
+th, td { border-bottom: 1px solid #ddd; padding: 8px; text-align: left; white-space: nowrap; }   /* nowrap: sem quebra de linha */
 th { background: #f5f5f5; }
 
+button:disabled { cursor: not-allowed; }
 .erro { color: #c00; }
+
+/* Telas estreitas (celular): menos margem */
+@media (max-width: 600px) {
+  body { margin: 0 12px 12px; }
+}
