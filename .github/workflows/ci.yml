@@ -1,5 +1,5 @@
 # CI: a cada push ou pull request na main, o GitHub compila o projeto e roda os testes numa máquina limpa.
-# Os testes usam mocks, então não precisam de banco nem de connection string.
+# Os testes usam mocks (API) e HTTP simulado (front), então não precisam de banco nem de connection string.
 name: CI
 
 on:
@@ -21,3 +21,22 @@ jobs:
       - run: dotnet restore
       - run: dotnet build --no-restore --configuration Release
       - run: dotnet test --no-build --configuration Release
+
+  # Front-end: instala as dependências exatas do package-lock, compila e roda os testes (Vitest)
+  front:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+      - run: npm test -- --watch=false

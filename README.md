@@ -5,7 +5,10 @@ registro de entradas e saídas, bloqueio de saída de lote vencido e histórico 
 (rastreabilidade).
 
 Feita em **C# / ASP.NET Core (.NET 8)** com **SQL Server** rodando em Docker, organizada em camadas
-(Controller → Service → Repository) com injeção de dependência.
+(Controller → Service → Repository) com injeção de dependência. Tem um **front-end em Angular** que consome a
+API: produtos, lotes com destaque de vencidos e registro de entradas e saídas.
+
+![Tela de lotes no Angular: vencido em vermelho, vencendo em amarelo](docs/front-lotes.png)
 
 ## O problema
 
@@ -24,8 +27,9 @@ Na indústria de alimentos, o estoque não é só "quantos tenho de cada produto
 | Acesso a dados | Entity Framework Core 8 (CRUD) · Dapper com SQL puro (relatórios) |
 | Banco | SQL Server 2022 em Docker (`docker-compose`) |
 | Schema | Escrito à mão em T-SQL (`database/`), sem migrations |
-| Testes | xUnit + Moq (regra de movimentação, sem banco) |
-| CI | GitHub Actions: build e testes a cada push |
+| Front-end | Angular 22 (componentes standalone, signals, Reactive Forms, HttpClient) |
+| Testes | xUnit + Moq (Services, sem banco) · Vitest (front) |
+| CI | GitHub Actions: build e testes da API e do front a cada push e pull request |
 | Ferramentas | VS Code + C# Dev Kit, SSMS, Git |
 
 ## Modelo de dados
@@ -80,11 +84,12 @@ erDiagram
 
 | Método | Rota | Descrição | Respostas |
 |---|---|---|---|
-| `GET` | `/api/produtos` | Lista os produtos | 200 |
+| `GET` | `/api/produtos` | Lista os produtos, com a quantidade de lotes de cada um | 200 |
 | `GET` | `/api/produtos/{id}` | Busca um produto | 200, 404 |
 | `POST` | `/api/produtos` | Cria um produto | 201, 400 |
 | `PUT` | `/api/produtos/{id}` | Atualiza um produto | 204, 400, 404 |
 | `DELETE` | `/api/produtos/{id}` | Exclui um produto (sem lotes) | 204, 400, 404 |
+| `GET` | `/api/lotes` | Lista os lotes, com o nome do produto, dos que vencem antes para os que vencem depois | 200 |
 | `POST` | `/api/lotes` | Cria um lote (com a entrada inicial) | 201, 400 |
 | `GET` | `/api/lotes/{id}` | Busca um lote, com o nome do produto e se está vencido | 200, 404 |
 | `GET` | `/api/lotes/{id}/movimentacoes` | Histórico de entradas e saídas do lote | 200, 404 |
@@ -114,8 +119,9 @@ Se o lote estiver vencido, a resposta segue o padrão `ProblemDetails` (RFC 9457
 
 ## Como rodar
 
-Pré-requisitos: [.NET SDK 8](https://dotnet.microsoft.com/download/dotnet/8.0) e
-[Docker Desktop](https://www.docker.com/products/docker-desktop/).
+Pré-requisitos: [.NET SDK 8](https://dotnet.microsoft.com/download/dotnet/8.0),
+[Docker Desktop](https://www.docker.com/products/docker-desktop/) e, para o front, [Node.js](https://nodejs.org/)
+(versão LTS atual).
 
 **1. Subir o SQL Server**
 
@@ -160,6 +166,16 @@ Testes (não precisam de banco): `dotnet test`
 
 ![Endpoints da API no Swagger](docs/swagger.png)
 
+**5. Rodar o front-end** (com a API rodando)
+
+```bash
+cd frontend
+npm install
+npm start
+```
+
+Abra **http://localhost:4200**. Testes do front: `npm test`.
+
 ## Arquitetura
 
 ```
@@ -173,6 +189,11 @@ src/EstoqueLotes.Api/
 ├─ Errors/         Exceções de negócio + handler global (ProblemDetails)
 └─ Program.cs      Injeção de dependência e pipeline de middlewares
 tests/EstoqueLotes.Tests/   Testes unitários dos Services, com mocks dos repositories
+frontend/src/app/
+├─ models/         Interfaces que espelham os DTOs da API
+├─ services/       Chamadas HTTP (um service por recurso) e tratamento do ProblemDetails
+├─ pages/          Telas: produtos (lista e formulário), lotes (lista, cadastro e detalhe com movimentação)
+└─ app.routes.ts   Rotas
 database/          Schema, seed e consultas em T-SQL
 docs/DIARIO.md     Diário de desenvolvimento: o que fiz, o que aprendi e os problemas que resolvi
 ```
@@ -198,6 +219,13 @@ docs/DIARIO.md     Diário de desenvolvimento: o que fiz, o que aprendi e os pro
   banco mudar.
 - **Segredos fora do repositório.** A senha fica no `.env` (Docker) e no `user-secrets` (API), e nenhum dos dois
   vai para o Git.
+- **A regra de negócio mora na API, não no front.** O front valida o formato dos campos para dar resposta
+  imediata ao usuário, mas quem decide se um lote está vencido ou se há estoque é a API. Quando ela recusa, o
+  front mostra a mensagem do `ProblemDetails`. Assim a regra fica num lugar só e vale também para quem chama a
+  API sem passar pela tela.
+- **O front pede à API o que precisa mostrar.** Para saber se um produto pode ser excluído, a listagem de
+  produtos já traz a quantidade de lotes (uma consulta com `GROUP BY`), em vez de o front baixar todos os lotes
+  para contar.
 
 ## Próximos passos
 
@@ -208,8 +236,7 @@ docs/DIARIO.md     Diário de desenvolvimento: o que fiz, o que aprendi e os pro
 ## Como este projeto foi feito
 
 Projeto de estudo de backend .NET. Usei IA como tutora para acelerar: ela gerou partes repetitivas (entidades,
-DTOs, repositories, controllers, estrutura dos testes e CI) e explicou cada uma. O schema, o seed, as consultas
-SQL, a regra de
-movimentação de estoque e parte dos testes foram escritos por mim. O que aprendi em cada etapa, incluindo os
-erros que cometi, está
-em [docs/DIARIO.md](docs/DIARIO.md).
+DTOs, repositories, controllers, estrutura dos testes e CI) e os scripts SQL do banco, explicando cada um. A
+regra de movimentação de estoque foi escrita por mim. O front-end em Angular foi escrito em grande parte pela IA,
+tela por tela, enquanto eu estudava os conceitos, testava cada fluxo e explicava o código com as minhas
+palavras. O que aprendi em cada etapa, incluindo os erros que cometi, está em [docs/DIARIO.md](docs/DIARIO.md).

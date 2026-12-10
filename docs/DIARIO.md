@@ -371,6 +371,42 @@ Registro do que foi feito, do que aprendi e dos problemas que resolvi ao longo d
 
 ---
 
+## Sessão 10: lotes e movimentações no front, e o fechamento do front-end
+
+### O que fiz
+- Backend: `GET /api/lotes` (lista com o nome do produto, ordenada pela validade) e a quantidade de lotes no
+  `ProdutoDto`, cada um com teste unitário.
+- Tela `/lotes`: lotes vencidos em vermelho, os que vencem em até 30 dias em amarelo e um resumo no topo.
+- Tela `/lotes/:id`: dados do lote, histórico e formulário de entrada e saída.
+- Cadastro de lote (`/lotes/novo`), com atalho a partir de cada produto.
+- Na lista de produtos, a coluna de lotes e o botão de excluir desabilitado para produto com lotes.
+- CI do front (build e testes) e README com a seção do front.
+
+### O que aprendi
+- **Produto, lote e movimentação são níveis diferentes:** produto é catálogo (não tem quantidade), lote é o
+  estoque físico (quantidade e validade) e movimentação é o evento de entrada ou saída. Testando a tela, percebi
+  que sem o cadastro de lote o fluxo não fechava: dava para criar produto, mas não dar entrada nele.
+- **Onde buscar um dado é uma decisão de projeto:** para mostrar se um produto tem lotes, o front poderia baixar
+  todos os lotes e contar, mas isso cresce com o banco. A API contando com um `GROUP BY` devolve só um número
+  por produto. Contar produto por produto seria o problema N+1 (uma consulta para a lista e mais uma por item).
+- **Atualizar a tela localmente ou buscar de novo:** ao excluir, o resultado é previsível (o item some), então o
+  front tira o item da lista com `filter`. Depois de uma movimentação, quem calcula o novo saldo é a API, então a
+  tela busca o lote de novo, em vez de repetir a regra no front.
+- **`AsNoTracking`:** o EF Core guarda uma cópia de cada objeto que carrega para descobrir o que mudou no
+  `SaveChanges`. Em consultas só de leitura, essa cópia é desperdício, e o `AsNoTracking` a desliga.
+- **Datas no front:** a data `"2026-12-31"` é lida como meia-noite UTC; formatada no fuso do Brasil, apareceria
+  como o dia anterior. Por isso o pipe `date` usa `'UTC'` para as datas sem hora.
+- **Concorrência:** a checagem de vencido não sofre com requisições simultâneas (as duas veem a mesma data), mas
+  o saldo sofre: duas saídas lidas ao mesmo tempo podem passar na mesma validação (*lost update*). É o próximo
+  passo do projeto.
+
+### Como testei
+- Pela tela, cada regra de negócio: validade antes da fabricação, código de lote repetido, saída de lote vencido,
+  saída maior que o estoque (todas com a mensagem da API) e entrada somando no saldo e no histórico.
+- `dotnet test` (7 testes), `ng build` e `ng test`.
+
+---
+
 ## Próximas sessões
 
 (Novas sessões são registradas aqui.)
