@@ -70,3 +70,7 @@ app.UseAuthorization();     // ainda sem autenticação; fica pronto para o futu
 app.MapControllers();       // liga as rotas ([Route], [HttpGet]...) aos métodos dos Controllers
 
 app.Run();
+
+// Com top-level statements, o compilador gera a classe Program como "internal". Esta declaração a torna
+// pública para o projeto de testes usar WebApplicationFactory<Program> (subir a API em memória).
+public partial class Program { }
