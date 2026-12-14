@@ -28,7 +28,7 @@ Na indústria de alimentos, o estoque não é só "quantos tenho de cada produto
 | Banco | SQL Server 2022 em Docker (`docker-compose`) |
 | Schema | Escrito à mão em T-SQL (`database/`), sem migrations |
 | Front-end | Angular 22 (componentes standalone, signals, Reactive Forms, HttpClient) |
-| Testes | xUnit + Moq (Services, sem banco) · Vitest (front) |
+| Testes | xUnit + Moq (Services) · integração com Testcontainers (API + SQL Server real) · Vitest (front) |
 | CI | GitHub Actions: build e testes da API e do front a cada push e pull request |
 | Ferramentas | VS Code + C# Dev Kit, SSMS, Git |
 
@@ -162,7 +162,8 @@ dotnet run --project src/EstoqueLotes.Api
 
 Swagger: **http://localhost:5092/swagger**
 
-Testes (não precisam de banco): `dotnet test`
+Testes: `dotnet test`. Os unitários não usam banco; os de integração precisam do Docker ligado, porque sobem um
+SQL Server descartável (o banco local não é tocado).
 
 ![Endpoints da API no Swagger](docs/swagger.png)
 
@@ -188,7 +189,7 @@ src/EstoqueLotes.Api/
 ├─ Data/           AppDbContext (mapeamento das tabelas existentes)
 ├─ Errors/         Exceções de negócio + handler global (ProblemDetails)
 └─ Program.cs      Injeção de dependência e pipeline de middlewares
-tests/EstoqueLotes.Tests/   Testes unitários dos Services, com mocks dos repositories
+tests/EstoqueLotes.Tests/   Services/: unitários, com mocks · Integracao/: API em memória + SQL Server em container
 frontend/src/app/
 ├─ models/         Interfaces que espelham os DTOs da API
 ├─ services/       Chamadas HTTP (um service por recurso) e tratamento do ProblemDetails
@@ -203,16 +204,27 @@ docs/DIARIO.md     Diário de desenvolvimento: o que fiz, o que aprendi e os pro
 - **Camadas com interfaces e injeção de dependência.** O Controller não conhece o banco, e o Service depende de
   interfaces (`ILoteRepository`), não de classes concretas. Isso deixa cada parte com uma responsabilidade e
   permite testar a regra de negócio sem banco.
-- **Schema escrito à mão, EF Core só mapeia.** Quis aprender modelagem e T-SQL de verdade (constraints, índice,
-  transação no seed) em vez de gerar o banco pelo ORM.
+- **Schema em T-SQL, EF Core só mapeia (sem migrations).** Quis estudar modelagem e T-SQL de verdade
+  (constraints, índice, transação no seed) em vez de deixar o ORM gerar o banco.
 - **EF Core no CRUD, Dapper nos relatórios.** O EF elimina o SQL repetitivo do CRUD. Nos relatórios, quero
   controle total da consulta, então uso SQL puro com Dapper (as mesmas consultas de `database/03-consultas.sql`)
   e parâmetros (sem concatenar strings, para evitar SQL Injection).
 - **Um único "hoje".** A API decide a data de hoje (`DateTime.Today`) e a passa como parâmetro para os
   relatórios, em vez de usar `GETDATE()` no banco. O container do SQL Server tem o fuso configurado
   (`TZ` no `docker-compose.yml`) para o seed e a API concordarem sobre que dia é hoje.
-- **Uma transação por movimentação.** A movimentação nova e o saldo alterado do lote são gravados num único
-  `SaveChangesAsync`, que o EF Core executa numa transação.
+- **O saldo é alterado pelo banco, de forma atômica.** Na primeira versão, a API lia o lote, conferia o saldo e
+  gravava o valor calculado em memória. Com requisições simultâneas, todas liam o mesmo saldo, passavam na mesma
+  validação e uma gravava por cima da outra (*lost update*): 20 saídas de 10 eram aceitas num lote com 50. Agora
+  o banco confere e altera no mesmo comando, com a linha travada
+  (`UPDATE ... SET Quantidade = Quantidade - @q WHERE Id = @id AND Quantidade >= @q`, via `ExecuteUpdateAsync`),
+  e 0 linhas afetadas vira `400`. A entrada usa `Quantidade + @q` pelo mesmo motivo. Um `lock` no C# não
+  resolveria: ele só protege um processo, e com duas instâncias da API cada uma teria o seu.
+- **Uma transação por movimentação.** O UPDATE do saldo e o INSERT da movimentação ficam numa transação
+  explícita: ou os dois são gravados, ou nenhum.
+- **Teste de integração para o que o mock não vê.** Os testes unitários usam mocks, então não existe disputa pela
+  mesma linha do banco. O teste de integração sobe um SQL Server descartável (Testcontainers) com o mesmo
+  `01-schema.sql`, sobe a API em memória (`WebApplicationFactory`) e dispara 20 saídas ao mesmo tempo. Com a
+  versão antiga da regra, ele falha.
 - **Erros padronizados.** Os Services lançam exceções de negócio, e um `IExceptionHandler` global as transforma em
   `400`/`404` com `ProblemDetails`. Erros inesperados viram `500` sem expor detalhes internos.
 - **Entidade × DTO.** A API nunca expõe a entidade diretamente: o contrato da API pode ficar estável mesmo se o
@@ -229,7 +241,6 @@ docs/DIARIO.md     Diário de desenvolvimento: o que fiz, o que aprendi e os pro
 
 ## Próximos passos
 
-- [ ] Controle de concorrência nas saídas (duas saídas simultâneas do mesmo lote)
 - [ ] Paginação nas listagens e autenticação com JWT
 - [ ] Publicar a API e o banco na nuvem
 
@@ -239,4 +250,5 @@ Projeto de estudo de backend .NET. Usei IA como tutora para acelerar: ela gerou 
 DTOs, repositories, controllers, estrutura dos testes e CI) e os scripts SQL do banco, explicando cada um. A
 regra de movimentação de estoque foi escrita por mim. O front-end em Angular foi escrito em grande parte pela IA,
 tela por tela, enquanto eu estudava os conceitos, testava cada fluxo e explicava o código com as minhas
-palavras. O que aprendi em cada etapa, incluindo os erros que cometi, está em [docs/DIARIO.md](docs/DIARIO.md).
+palavras. A falha de concorrência foi apontada num comentário sobre o projeto: reproduzi o problema com um
+script, a IA escreveu a correção e os testes, e eu validei cada etapa. O que aprendi em cada etapa, incluindo os erros que cometi, está em [docs/DIARIO.md](docs/DIARIO.md).
