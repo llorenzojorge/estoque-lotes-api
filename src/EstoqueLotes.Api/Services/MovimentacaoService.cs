@@ -18,36 +18,46 @@ public class MovimentacaoService : IMovimentacaoService
 
     public async Task<MovimentacaoDto> RegistrarAsync(CriarMovimentacaoDto dto)
     {
-        // 1. Buscar o lote: await _loteRepository.ObterPorIdAsync(dto.LoteId)
-        //    Se vier null -> throw new NaoEncontradoException("...")              (vira 404)
-        //    Dica: dá para usar "?? throw", como no LoteService.ObterPorIdAsync.
-
+        // 1. Buscar o lote. Se não existir -> NaoEncontradoException (vira 404).
         var lote = await _loteRepository.ObterPorIdAsync(dto.LoteId)
             ?? throw new NaoEncontradoException($"Lote {dto.LoteId} não encontrado.");
 
-        // 2. Se dto.Tipo for TipoMovimentacao.Saida:
-        //    a) lote vencido -> throw new RegraDeNegocioException("...")          (vira 400)
-        //       "Hoje" só com a data: DateOnly.FromDateTime(DateTime.Today)
-        //       O Lote já tem um método pronto para isso. Qual?
-        //    b) dto.Quantidade maior que lote.Quantidade -> RegraDeNegocioException (vira 400)
-
+        // 2. Regras da SAÍDA conferidas com o lote lido no passo 1:
+        //    a) lote vencido -> 400. A validade não muda entre a leitura e a gravação, então aqui não há corrida.
+        //    b) estoque insuficiente -> 400. Esta checagem responde rápido, com o saldo na mensagem, no caso
+        //       comum. Mas ela SOZINHA não garante nada: o saldo lido pode ficar velho até a gravação, se
+        //       outra requisição gravar no meio (lost update). Quem garante é o UPDATE do passo 3.
         if (dto.Tipo == TipoMovimentacao.Saida)
         {
             if (lote.EstaVencido(DateOnly.FromDateTime(DateTime.Today)))
                 throw new RegraDeNegocioException($"O Lote {dto.LoteId} está vencido e não pode ser movimentado.");
             if (dto.Quantidade > lote.Quantidade)
                 throw new RegraDeNegocioException($"Estoque insuficiente no lote {dto.LoteId}: disponível {lote.Quantidade}, solicitado {dto.Quantidade}.");
-
-        // 3. Atualizar o saldo: Entrada soma, Saida subtrai (lote.Quantidade).
-            lote.Quantidade -= dto.Quantidade;
         }
-        if (dto.Tipo == TipoMovimentacao.Entrada)
-            lote.Quantidade += dto.Quantidade;
 
-        // 4. Criar a Movimentacao (LoteId, Tipo, Quantidade, Data = DateTime.Now)
-        //    e chamar _movimentacaoRepository.Adicionar(...).
-        //    Atenção: dto.Tipo é "TipoMovimentacao?" (nullable). Use dto.Tipo!.Value ou dto.Tipo.Value.
+        // 3. Saldo e movimentação na MESMA transação (regra 5).
+        //    "await using": se qualquer linha abaixo lançar exceção antes do Commit, a transação é desfeita
+        //    (rollback) ao sair do método. Nada fica gravado pela metade.
+        await using var transacao = await _movimentacaoRepository.IniciarTransacaoAsync();
 
+        //    O saldo é alterado pelo próprio banco, sobre o valor ATUAL (Quantidade - X / Quantidade + X),
+        //    e não mais em memória (lote.Quantidade -= X), que gravava um valor calculado com um dado velho.
+        if (dto.Tipo == TipoMovimentacao.Saida)
+        {
+            var linhasAfetadas = await _loteRepository.DarSaidaAsync(dto.LoteId, dto.Quantidade);
+
+            // 0 linhas = o WHERE "Quantidade >= X" falhou: outra movimentação consumiu o saldo entre o
+            // passo 1 e agora. É exatamente a corrida que antes passava despercebida.
+            if (linhasAfetadas == 0)
+                throw new RegraDeNegocioException($"Estoque insuficiente no lote {dto.LoteId}: o saldo mudou durante a operação. Consulte o lote e tente novamente.");
+        }
+        else
+        {
+            await _loteRepository.DarEntradaAsync(dto.LoteId, dto.Quantidade);
+        }
+
+        // 4. Criar a Movimentacao e gravar (INSERT) dentro da mesma transação.
+        //    dto.Tipo é "TipoMovimentacao?" (nullable): o [Required] do DTO garante que veio preenchido.
         var movimentacao = new Movimentacao
         {
             LoteId = dto.LoteId,
@@ -57,12 +67,11 @@ public class MovimentacaoService : IMovimentacaoService
         };
 
         _movimentacaoRepository.Adicionar(movimentacao);
-
-        // 5. UM único await _movimentacaoRepository.SalvarAlteracoesAsync();
-        //    Ele grava o INSERT da movimentação e o UPDATE do lote na mesma transação.
         await _movimentacaoRepository.SalvarAlteracoesAsync();
 
-        // 6. return ParaDto(movimentacao);
+        // 5. Confirma o UPDATE do lote e o INSERT da movimentação juntos.
+        await transacao.CommitAsync();
+
         return ParaDto(movimentacao);
     }
 

@@ -407,6 +407,42 @@ Registro do que foi feito, do que aprendi e dos problemas que resolvi ao longo d
 
 ---
 
+## Sessão 11: correção de concorrência nas movimentações (lost update)
+
+### O que fiz
+- Reproduzi o problema com um script que dispara 20 saídas de 10 ao mesmo tempo num lote com 50: todas as 20
+  foram aceitas e o saldo terminou em 20, sem bater com o histórico.
+- Rodei à mão o `UPDATE` condicional no banco para ver o `1 row affected` virar `0 rows affected` quando o saldo
+  acaba.
+- Troquei o cálculo do saldo em memória por um `UPDATE` atômico (`ExecuteUpdateAsync`) na saída e na entrada,
+  com a movimentação e o saldo numa transação explícita.
+- Criei testes de integração com Testcontainers e `WebApplicationFactory`. Eles falham com a regra antiga e
+  passam com a nova.
+
+### O que aprendi
+- **Lost update:** o problema não estava no `if` de estoque, e sim na janela entre ler e gravar. Cada requisição
+  conferia um saldo que já estava desatualizado quando ela gravava. O EF gravava `SET Quantidade = 40` (um valor
+  pronto); agora o banco recebe `SET Quantidade = Quantidade - 10` e faz a conta sobre o valor atual.
+- **Linhas afetadas:** o banco informa quantas linhas o `UPDATE` alterou. Com a condição de saldo no `WHERE`,
+  0 linhas significa "não havia saldo", e a API transforma isso em `400`.
+- **Atomicidade × transação:** o `UPDATE` atômico resolve a corrida; a transação garante que o saldo e o
+  histórico mudem juntos (ou nenhum dos dois). São problemas diferentes.
+- **Change tracker × atualização direta:** o EF "vigia" os objetos carregados e grava o que mudou no
+  `SaveChanges`, o que incentiva o padrão ler-alterar-gravar. O `ExecuteUpdateAsync` (EF Core 7+) manda o
+  `UPDATE` direto, sem carregar nem vigiar o objeto.
+- **Lock no C# não basta:** um `lock` só protege dentro de um processo. Com duas instâncias da API, cada uma tem o
+  seu, e a corrida volta. A proteção tem que ficar onde o dado mora: no banco.
+- **Teste unitário × integração:** o unitário testa a regra isolada, com mocks, e por isso nunca veria a
+  corrida. O de integração usa o banco de verdade e pegou o bug: com a regra antiga, 20 saídas aceitas em vez de
+  5, e 60 em vez de 140 em 10 entradas simultâneas.
+
+### Como testei
+- Script de concorrência antes (20 aceitas) e depois da correção (5 aceitas, 15 recusadas, saldo 0).
+- `dotnet test`: 8 unitários e 2 de integração. Rodei os de integração também contra a regra antiga, para
+  conferir que eles falham.
+
+---
+
 ## Próximas sessões
 
 (Novas sessões são registradas aqui.)

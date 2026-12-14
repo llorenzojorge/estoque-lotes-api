@@ -1,6 +1,7 @@
 using EstoqueLotes.Api.Data;
 using EstoqueLotes.Api.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace EstoqueLotes.Api.Repositories;
 
@@ -20,4 +21,6 @@ public class MovimentacaoRepository : IMovimentacaoRepository
     public void Adicionar(Movimentacao movimentacao) => _context.Movimentacoes.Add(movimentacao);
 
     public Task SalvarAlteracoesAsync() => _context.SaveChangesAsync();
+
+    public Task<IDbContextTransaction> IniciarTransacaoAsync() => _context.Database.BeginTransactionAsync();
 }

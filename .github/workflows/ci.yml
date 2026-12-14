@@ -1,5 +1,6 @@
 # CI: a cada push ou pull request na main, o GitHub compila o projeto e roda os testes numa máquina limpa.
-# Os testes usam mocks (API) e HTTP simulado (front), então não precisam de banco nem de connection string.
+# Testes unitários usam mocks (API) e HTTP simulado (front). Os de integração sobem um SQL Server descartável
+# com Testcontainers: o runner ubuntu-latest já vem com Docker, então não há banco nem senha para configurar.
 name: CI
 
 on:

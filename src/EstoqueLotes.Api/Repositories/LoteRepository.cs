@@ -29,5 +29,21 @@ public class LoteRepository : ILoteRepository
 
     public void Adicionar(Lote lote) => _context.Lotes.Add(lote);
 
+    // ExecuteUpdateAsync (EF Core 7+) gera o SQL abaixo e executa NA HORA, sem passar pelo change tracker:
+    //   UPDATE Lotes SET Quantidade = Quantidade - @qtd WHERE Id = @id AND Quantidade >= @qtd
+    // A conferência do saldo (WHERE) e a subtração (SET) acontecem no MESMO comando, com a linha travada
+    // pelo banco. Não existe janela entre ler e gravar, então duas saídas simultâneas não se atropelam.
+    public Task<int> DarSaidaAsync(int id, int quantidade) =>
+        _context.Lotes
+            .Where(l => l.Id == id && l.Quantidade >= quantidade)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.Quantidade, l => l.Quantidade - quantidade));
+
+    // A entrada também sofria lost update (duas entradas de 10 em 40 podiam virar 50 em vez de 60).
+    // "Quantidade + @qtd" faz o banco somar sobre o valor atual, não sobre um valor lido antes.
+    public Task<int> DarEntradaAsync(int id, int quantidade) =>
+        _context.Lotes
+            .Where(l => l.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.Quantidade, l => l.Quantidade + quantidade));
+
     public Task SalvarAlteracoesAsync() => _context.SaveChangesAsync();
 }
