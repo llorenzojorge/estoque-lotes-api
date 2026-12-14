@@ -3,6 +3,7 @@ using EstoqueLotes.Api.Errors;
 using EstoqueLotes.Api.Models;
 using EstoqueLotes.Api.Repositories;
 using EstoqueLotes.Api.Services;
+using Microsoft.EntityFrameworkCore.Storage;
 using Moq;
 
 namespace EstoqueLotes.Tests.Services;
@@ -15,6 +16,7 @@ public class MovimentacaoServiceTests
 {
     private readonly Mock<ILoteRepository> _loteRepositoryMock = new();
     private readonly Mock<IMovimentacaoRepository> _movimentacaoRepositoryMock = new();
+    private readonly Mock<IDbContextTransaction> _transacaoMock = new();
     private readonly MovimentacaoService _service;
 
     private static readonly DateOnly Hoje = DateOnly.FromDateTime(DateTime.Today);
@@ -23,6 +25,9 @@ public class MovimentacaoServiceTests
     public MovimentacaoServiceTests()
     {
         _service = new MovimentacaoService(_loteRepositoryMock.Object, _movimentacaoRepositoryMock.Object);
+
+        // A transação também é falsa: só queremos saber se o service chamou o Commit (ou não).
+        _movimentacaoRepositoryMock.Setup(r => r.IniciarTransacaoAsync()).ReturnsAsync(_transacaoMock.Object);
     }
 
     // Lote de teste: por padrão válido (vence daqui a 30 dias) e com 100 unidades.
@@ -53,11 +58,12 @@ public class MovimentacaoServiceTests
         // Act
         await _service.RegistrarAsync(dto);
 
-        // Assert
-        Assert.Equal(130, lote.Quantidade);
-        // E a movimentação foi adicionada e salva (uma vez só = uma transação)
+        // Assert: o saldo agora muda NO BANCO (UPDATE ... Quantidade + 30). Sem banco, conferimos que o
+        // service pediu ao repository a entrada certa, gravou a movimentação e confirmou a transação.
+        _loteRepositoryMock.Verify(r => r.DarEntradaAsync(1, 30), Times.Once);
         _movimentacaoRepositoryMock.Verify(r => r.Adicionar(It.IsAny<Movimentacao>()), Times.Once);
         _movimentacaoRepositoryMock.Verify(r => r.SalvarAlteracoesAsync(), Times.Once);
+        _transacaoMock.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     // ---------- Exemplo 2: exceção ----------
@@ -81,17 +87,36 @@ public class MovimentacaoServiceTests
         // Arrange: lote com 100, saída de 40
         var lote = CriarLote(quantidade: 100);
         ConfigurarLote(lote);
+        // "O banco encontrou saldo": o UPDATE afetou 1 linha
+        _loteRepositoryMock.Setup(r => r.DarSaidaAsync(1, 40)).ReturnsAsync(1);
         var dto = new CriarMovimentacaoDto { LoteId = 1, Tipo = TipoMovimentacao.Saida, Quantidade = 40 };
 
         // Act
         await _service.RegistrarAsync(dto);
 
-        // Assert: quanto deve sobrar no lote?
-        Assert.Equal(60, lote.Quantidade);
-
-        // Garante que a movimentação foi add e salva uma única vez.
+        // Assert: pediu a saída de 40 ao banco, gravou a movimentação e confirmou a transação.
+        _loteRepositoryMock.Verify(r => r.DarSaidaAsync(1, 40), Times.Once);
         _movimentacaoRepositoryMock.Verify(r => r.Adicionar(It.IsAny<Movimentacao>()), Times.Once);
         _movimentacaoRepositoryMock.Verify(r => r.SalvarAlteracoesAsync(), Times.Once);
+        _transacaoMock.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SaidaSemSaldoNoBanco_LancaRegraDeNegocioException()
+    {
+        // Arrange: o lote LIDO tinha 100 (a checagem do C# passa), mas quando o UPDATE chegou ao banco
+        // outra saída já tinha consumido o saldo: 0 linhas afetadas. É a corrida do lost update.
+        var lote = CriarLote(quantidade: 100);
+        ConfigurarLote(lote);
+        _loteRepositoryMock.Setup(r => r.DarSaidaAsync(1, 40)).ReturnsAsync(0);
+        var dto = new CriarMovimentacaoDto { LoteId = 1, Tipo = TipoMovimentacao.Saida, Quantidade = 40 };
+
+        // Act + Assert
+        await Assert.ThrowsAsync<RegraDeNegocioException>(() => _service.RegistrarAsync(dto));
+
+        // Nenhuma movimentação gravada e nada confirmado: a transação será desfeita.
+        _movimentacaoRepositoryMock.Verify(r => r.SalvarAlteracoesAsync(), Times.Never);
+        _transacaoMock.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -109,6 +134,8 @@ public class MovimentacaoServiceTests
 
         // Bônus: o saldo do lote não pode ter mudado. Como conferir?
         _movimentacaoRepositoryMock.Verify(r => r.SalvarAlteracoesAsync(), Times.Never);
+        // Barrado na checagem do C#: nem chegou a mandar o UPDATE ao banco.
+        _loteRepositoryMock.Verify(r => r.DarSaidaAsync(It.IsAny<int>(), It.IsAny<int>()), Times.Never);
 
     }
 
